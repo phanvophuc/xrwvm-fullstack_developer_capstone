@@ -1,5 +1,7 @@
 FROM python:3.10-slim
 
+LABEL org.opencontainers.image.source="https://github.com/phanvophuc/xrwvm-fullstack_developer_capstone"
+
 WORKDIR /app
 
 COPY requirements.txt .

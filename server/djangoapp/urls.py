@@ -16,3 +16,14 @@ urlpatterns = [
     # path for add a review view
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+# CAPSTONE AUTH ROUTES
+from django.urls import path
+from . import views
+
+urlpatterns += [
+    path("login", views.login_user, name="login"),
+    path("logout", views.logout_request, name="logout"),
+    path("register", views.registration, name="register"),
+]

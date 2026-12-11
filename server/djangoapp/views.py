@@ -63,3 +63,57 @@ def login_user(request):
 # Create a `add_review` view to submit a review
 # def add_review(request):
 # ...
+
+
+# CAPSTONE AUTHENTICATION
+from django.contrib.auth import logout
+from django.contrib.auth.models import User
+from django.db import IntegrityError
+from django.views.decorators.http import require_POST
+
+def logout_request(request):
+    logout(request)
+    return JsonResponse({"status": "Logged out"})
+
+@csrf_exempt
+@require_POST
+def registration(request):
+    try:
+        data = json.loads(request.body)
+        username = data.get("userName") or data.get("username")
+        password = data.get("password")
+        first_name = data.get("firstName", "")
+        last_name = data.get("lastName", "")
+        email = data.get("email", "")
+
+        if not all([username, password, first_name, last_name, email]):
+            return JsonResponse(
+                {"status": "Error", "message": "All fields are required"},
+                status=400
+            )
+
+        user = User.objects.create_user(
+            username=username,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            email=email
+        )
+
+        login(request, user)
+
+        return JsonResponse({
+            "userName": username,
+            "status": "Authenticated"
+        })
+
+    except IntegrityError:
+        return JsonResponse(
+            {"status": "Error", "message": "Username already exists"},
+            status=409
+        )
+    except (ValueError, TypeError):
+        return JsonResponse(
+            {"status": "Error", "message": "Invalid request"},
+            status=400
+        )

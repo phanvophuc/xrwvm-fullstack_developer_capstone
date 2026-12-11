@@ -8,28 +8,26 @@ const port = 3030;
 app.use(cors())
 app.use(require('body-parser').urlencoded({ extended: false }));
 
-const reviews_data = JSON.parse(fs.readFileSync("reviews.json", 'utf8'));
-const dealerships_data = JSON.parse(fs.readFileSync("dealerships.json", 'utf8'));
+const reviews_data = JSON.parse(fs.readFileSync(require("path").join(__dirname, "data/reviews.json"), 'utf8'));
+const dealerships_data = JSON.parse(fs.readFileSync(require("path").join(__dirname, "data/dealerships.json"), 'utf8'));
 
-mongoose.connect("mongodb://mongo_db:27017/",{'dbName':'dealershipsDB'});
+mongoose.connect(process.env.MONGO_URL || "mongodb://mongo_db:27017/",{'dbName':'dealershipsDB'});
 
 
 const Reviews = require('./review');
 
 const Dealerships = require('./dealership');
 
-try {
-  Reviews.deleteMany({}).then(()=>{
-    Reviews.insertMany(reviews_data['reviews']);
-  });
-  Dealerships.deleteMany({}).then(()=>{
-    Dealerships.insertMany(dealerships_data['dealerships']);
-  });
-  
-} catch (error) {
-  res.status(500).json({ error: 'Error fetching documents' });
-}
 
+async function seedDatabase() {
+    if (await Reviews.countDocuments() === 0) {
+        await Reviews.insertMany(reviews_data.reviews);
+    }
+    if (await Dealerships.countDocuments() === 0) {
+        await Dealerships.insertMany(dealerships_data.dealerships);
+    }
+}
+seedDatabase().catch(console.error);
 
 // Express route to home
 app.get('/', async (req, res) => {
@@ -58,17 +56,34 @@ app.get('/fetchReviews/dealer/:id', async (req, res) => {
 
 // Express route to fetch all dealerships
 app.get('/fetchDealers', async (req, res) => {
-//Write your code here
+    try {
+        res.json(await Dealerships.find());
+    } catch (error) {
+        res.status(500).json({error: error.message});
+    }
+
 });
 
 // Express route to fetch Dealers by a particular state
 app.get('/fetchDealers/:state', async (req, res) => {
-//Write your code here
+    try {
+        const filter = req.params.state === "All"
+            ? {} : {state: req.params.state};
+        res.json(await Dealerships.find(filter));
+    } catch (error) {
+        res.status(500).json({error: error.message});
+    }
+
 });
 
 // Express route to fetch dealer by a particular id
 app.get('/fetchDealer/:id', async (req, res) => {
-//Write your code here
+    try {
+        res.json(await Dealerships.find({id: Number(req.params.id)}));
+    } catch (error) {
+        res.status(500).json({error: error.message});
+    }
+
 });
 
 //Express route to insert review

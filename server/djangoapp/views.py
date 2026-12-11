@@ -117,3 +117,39 @@ def registration(request):
             {"status": "Error", "message": "Invalid request"},
             status=400
         )
+
+
+# CAPSTONE DEALER VIEWS
+from .restapis import get_request
+from .restapis import analyze_review_sentiments, post_review
+import requests
+
+def get_dealerships(request, state="All"):
+    try:
+        endpoint = "/fetchDealers"
+        if state != "All":
+            endpoint += "/" + state
+        dealers = get_request(endpoint)
+        return JsonResponse({"status": 200, "dealers": dealers})
+    except requests.RequestException:
+        return JsonResponse({"status": 502}, status=502)
+
+def get_dealer_details(request, dealer_id):
+    try:
+        dealer = get_request("/fetchDealer/" + str(dealer_id))
+        return JsonResponse({"status": 200, "dealer": dealer})
+    except requests.RequestException:
+        return JsonResponse({"status": 502}, status=502)
+
+def get_dealer_reviews(request, dealer_id):
+    try:
+        reviews = get_request("/fetchReviews/dealer/" + str(dealer_id))
+        for review in reviews:
+            try:
+                result = analyze_review_sentiments(review["review"])
+                review["sentiment"] = result["sentiment"]
+            except requests.RequestException:
+                review["sentiment"] = None
+        return JsonResponse({"status": 200, "reviews": reviews})
+    except requests.RequestException:
+        return JsonResponse({"status": 502}, status=502)

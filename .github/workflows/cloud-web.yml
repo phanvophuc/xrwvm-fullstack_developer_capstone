@@ -1,0 +1,88 @@
+name: Build Cloud Web Application
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/cloud-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        run: |
+          echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build Django and React image
+        run: |
+          docker build \
+            -f server/Dockerfile.cloud \
+            -t ghcr.io/phanvophuc/capstone-web:latest \
+            server
+
+      - name: Test web application
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run -d \
+            --name capstone-web-test \
+            -p 8000:8000 \
+            -e DJANGO_SECRET_KEY="$(openssl rand -hex 32)" \
+            -e DJANGO_SECURE_COOKIES=0 \
+            ghcr.io/phanvophuc/capstone-web:latest
+
+          trap 'docker logs capstone-web-test || true' EXIT
+
+          READY=0
+
+          for i in $(seq 1 60); do
+
+            if curl -fsS --max-time 5 \
+              http://127.0.0.1:8000/ \
+              -o /dev/null 2>/dev/null; then
+
+              READY=1
+              break
+            fi
+
+            if [ "$(docker inspect -f '{{.State.Running}}' capstone-web-test)" != "true" ]; then
+              echo "Container stopped unexpectedly"
+              exit 1
+            fi
+
+            echo "Waiting for Django: $i/60"
+            sleep 3
+          done
+
+          test "$READY" -eq 1
+
+          for path in / /about /contact /login /register /dealers; do
+            echo "Testing $path"
+            curl -fsSL "http://127.0.0.1:8000$path" -o /dev/null
+          done
+
+          echo "===== TEST CAR API ====="
+
+          curl -fsS \
+            http://127.0.0.1:8000/djangoapp/get_cars \
+            -o /tmp/cars.json
+
+          python3 -c 'import json; d=json.load(open("/tmp/cars.json")); assert len(d["CarModels"])>0; print("Car models:",len(d["CarModels"]))'
+
+          echo "WEB APPLICATION TEST PASSED"
+
+      - name: Publish web image
+        run: |
+          docker push ghcr.io/phanvophuc/capstone-web:latest

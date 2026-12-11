@@ -1,0 +1,45 @@
+name: Build Cloud Images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/djangoapp/microservices/**'
+      - '.github/workflows/cloud-images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  sentiment:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build sentiment image
+        run: |
+          docker build \
+            -f server/djangoapp/microservices/Dockerfile.cloud \
+            -t ghcr.io/phanvophuc/capstone-sentiment:latest \
+            server/djangoapp/microservices
+
+      - name: Test sentiment image
+        run: |
+          docker run -d --name sentiment-test \
+            -p 5000:5000 \
+            ghcr.io/phanvophuc/capstone-sentiment:latest
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 3 \
+            http://localhost:5000/analyze/Fantastic%20services \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["sentiment"] == "positive"'
+
+      - name: Publish sentiment image
+        run: |
+          docker push ghcr.io/phanvophuc/capstone-sentiment:latest

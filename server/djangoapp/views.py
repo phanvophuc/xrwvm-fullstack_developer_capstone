@@ -153,3 +153,25 @@ def get_dealer_reviews(request, dealer_id):
         return JsonResponse({"status": 200, "reviews": reviews})
     except requests.RequestException:
         return JsonResponse({"status": 502}, status=502)
+
+
+# CAPSTONE CAR API
+from .models import CarMake, CarModel
+
+def get_cars(request):
+    cars = [
+        {
+            "CarMake": car.car_make.name,
+            "CarModel": car.name,
+            "year": car.year,
+            "type": car.type
+        }
+        for car in CarModel.objects.select_related("car_make")
+    ]
+    return JsonResponse({"CarModels": cars})
+
+def get_car_makes(request):
+    makes = list(CarMake.objects.values(
+        "id", "name", "description"
+    ))
+    return JsonResponse({"CarMakes": makes})

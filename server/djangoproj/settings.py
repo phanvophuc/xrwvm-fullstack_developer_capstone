@@ -150,3 +150,11 @@ STATICFILES_DIRS = list(globals().get("STATICFILES_DIRS", []))
 
 if str(CAPSTONE_STATIC) not in map(str, STATICFILES_DIRS):
     STATICFILES_DIRS.append(CAPSTONE_STATIC)
+
+
+# CAPSTONE CSRF CONFIGURATION
+CSRF_TRUSTED_ORIGINS = list(globals().get("CSRF_TRUSTED_ORIGINS", []))
+
+CSRF_TRUSTED_ORIGINS += [
+    "https://phanvophuc-8000.theianext-0-labs-prod-misc-tools-us-east-0.proxy.cognitiveclass.ai",
+]

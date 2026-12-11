@@ -36,3 +36,10 @@ urlpatterns += [
     path("dealer/<int:dealer_id>", views.get_dealer_details),
     path("reviews/dealer/<int:dealer_id>", views.get_dealer_reviews),
 ]
+
+
+# CAPSTONE CAR ROUTES
+urlpatterns += [
+    path("get_cars", views.get_cars),
+    path("get_car_makes", views.get_car_makes),
+]

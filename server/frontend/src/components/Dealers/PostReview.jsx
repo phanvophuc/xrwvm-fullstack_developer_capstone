@@ -8,7 +8,7 @@ import Header from '../Header/Header';
 const PostReview = () => {
   const [dealer, setDealer] = useState({});
   const [review, setReview] = useState("");
-  const [model, setModel] = useState();
+  const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [date, setDate] = useState("");
   const [carmodels, setCarmodels] = useState([]);
@@ -32,7 +32,7 @@ const PostReview = () => {
       return;
     }
 
-    let model_split = model.split(" ");
+    let model_split = JSON.parse(model);
     let make_chosen = model_split[0];
     let model_chosen = model_split[1];
 
@@ -52,13 +52,24 @@ const PostReview = () => {
       method: "POST",
       headers: {
           "Content-Type": "application/json",
+          "X-CSRFToken": decodeURIComponent(
+            (document.cookie.split("; ").find(
+              row => row.startsWith("csrftoken=")
+            ) || "csrftoken=").split("=")[1]
+          ),
       },
       body: jsoninput,
   });
 
-  const json = await res.json();
+  if (res.status === 403) {
+      alert("Session or CSRF error. Please log in again.");
+      return;
+    }
+    const json = await res.json();
   if (json.status === 200) {
       window.location.href = window.location.origin+"/dealer/"+id;
+  } else {
+      alert(json.message || "Review submission failed");
   }
 
   }
@@ -101,16 +112,16 @@ const PostReview = () => {
       </div>
       <div className='input_field'>
       Car Make 
-      <select name="cars" id="cars" onChange={(e) => setModel(e.target.value)}>
-      <option value="" selected disabled hidden>Choose Car Make and Model</option>
+      <select name="cars" id="cars" value={model} onChange={(e) => setModel(e.target.value)}>
+      <option value="" disabled hidden>Choose Car Make and Model</option>
       {carmodels.map(carmodel => (
-          <option value={carmodel.CarMake+" "+carmodel.CarModel}>{carmodel.CarMake} {carmodel.CarModel}</option>
+          <option value={JSON.stringify([carmodel.CarMake,carmodel.CarModel])}>{carmodel.CarMake} {carmodel.CarModel}</option>
       ))}
       </select>        
       </div >
 
       <div className='input_field'>
-      Car Year <input type="int" onChange={(e) => setYear(e.target.value)} max={2023} min={2015}/>
+      Car Year <input type="number" onChange={(e) => setYear(e.target.value)} max={2023} min={2015}/>
       </div>
 
       <div>

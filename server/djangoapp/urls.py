@@ -43,3 +43,9 @@ urlpatterns += [
     path("get_cars", views.get_cars),
     path("get_car_makes", views.get_car_makes),
 ]
+
+
+# CAPSTONE REVIEW ROUTE
+urlpatterns += [
+    path("add_review", views.add_review),
+]

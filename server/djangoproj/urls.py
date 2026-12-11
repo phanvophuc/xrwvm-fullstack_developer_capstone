@@ -30,3 +30,19 @@ urlpatterns += [
     path("about", TemplateView.as_view(template_name="About.html")),
     path("contact", TemplateView.as_view(template_name="Contact.html")),
 ]
+
+
+# CAPSTONE REACT ROUTES
+from django.views.decorators.csrf import ensure_csrf_cookie
+
+react_view = ensure_csrf_cookie(
+    TemplateView.as_view(template_name="index.html")
+)
+
+urlpatterns += [
+    path("login", react_view),
+    path("register", react_view),
+    path("dealers", react_view),
+    path("dealer/<int:id>", react_view),
+    path("postreview/<int:id>", react_view),
+]

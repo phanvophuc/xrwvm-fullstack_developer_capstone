@@ -175,3 +175,72 @@ def get_car_makes(request):
         "id", "name", "description"
     ))
     return JsonResponse({"CarMakes": makes})
+
+
+# CAPSTONE ADD REVIEW
+import json
+import requests
+from datetime import date
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from .models import CarModel
+from .restapis import get_request, post_review
+
+@require_POST
+def add_review(request):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"status": 401, "message": "Login required"},
+            status=401
+        )
+
+    try:
+        data = json.loads(request.body)
+
+        dealer_id = int(data["dealership"])
+        review = data["review"].strip()
+        car_year = int(data["car_year"])
+        purchase_date = date.fromisoformat(data["purchase_date"])
+
+        if not review or not 2015 <= car_year <= 2023:
+            raise ValueError("Invalid review or year")
+
+        if not CarModel.objects.filter(
+            car_make__name=data["car_make"],
+            name=data["car_model"]
+        ).exists():
+            raise ValueError("Invalid car model")
+
+        if not get_request("/fetchDealer/" + str(dealer_id)):
+            raise ValueError("Invalid dealership")
+
+        payload = {
+            "name": request.user.get_full_name()
+                    or request.user.username,
+            "dealership": dealer_id,
+            "review": review,
+            "purchase": True,
+            "purchase_date": purchase_date.isoformat(),
+            "car_make": data["car_make"],
+            "car_model": data["car_model"],
+            "car_year": car_year
+        }
+
+        result = post_review(payload)
+
+        return JsonResponse({
+            "status": 200,
+            "review": result
+        })
+
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return JsonResponse(
+            {"status": 400, "message": "Invalid review data"},
+            status=400
+        )
+
+    except requests.RequestException:
+        return JsonResponse(
+            {"status": 502, "message": "Backend unavailable"},
+            status=502
+        )

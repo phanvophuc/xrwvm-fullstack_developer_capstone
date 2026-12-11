@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'server/djangoapp/microservices/**'
+      - 'server/database/**'
       - '.github/workflows/cloud-images.yml'
   workflow_dispatch:
 
@@ -84,3 +85,67 @@ jobs:
       - name: Publish sentiment image
         run: |
           docker push ghcr.io/phanvophuc/capstone-sentiment:latest
+
+  dealership:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        run: |
+          echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build dealership image
+        run: |
+          docker build             -f server/database/Dockerfile.cloud             --label org.opencontainers.image.source=https://github.com/phanvophuc/xrwvm-fullstack_developer_capstone             -t ghcr.io/phanvophuc/capstone-dealership:latest             server/database
+
+      - name: Test dealership APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run -d --name dealership-test             -p 3030:3030             ghcr.io/phanvophuc/capstone-dealership:latest
+
+          trap 'docker logs dealership-test || true' EXIT
+
+          READY=0
+
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 5               http://127.0.0.1:3030/fetchDealers               -o /tmp/dealers.json 2>/dev/null; then
+
+              if python3 -c 'import json; d=json.load(open("/tmp/dealers.json")); assert isinstance(d,list) and len(d)==50'; then
+                READY=1
+                break
+              fi
+            fi
+
+            if [ "$(docker inspect -f '{{.State.Running}}' dealership-test)" != "true" ]; then
+              echo "Container stopped unexpectedly"
+              exit 1
+            fi
+
+            echo "Waiting for MongoDB and API: $i/40"
+            sleep 3
+          done
+
+          test "$READY" -eq 1
+
+          echo "===== ALL DEALERS ====="
+          python3 -c 'import json; print("Total dealers:",len(json.load(open("/tmp/dealers.json"))))'
+
+          echo "===== KANSAS DEALERS ====="
+          curl -fsS http://127.0.0.1:3030/fetchDealers/Kansas
+
+          echo "===== DEALER ID 1 ====="
+          curl -fsS http://127.0.0.1:3030/fetchDealer/1
+
+          echo "===== DEALER REVIEWS ====="
+          curl -fsS http://127.0.0.1:3030/fetchReviews/dealer/2
+
+          echo "DEALERSHIP API TEST PASSED"
+
+      - name: Publish dealership image
+        run: |
+          docker push ghcr.io/phanvophuc/capstone-dealership:latest

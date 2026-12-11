@@ -32,13 +32,54 @@ jobs:
             server/djangoapp/microservices
 
       - name: Test sentiment image
+        shell: bash
         run: |
+          set -euo pipefail
+
           docker run -d --name sentiment-test \
             -p 5000:5000 \
             ghcr.io/phanvophuc/capstone-sentiment:latest
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 3 \
-            http://localhost:5000/analyze/Fantastic%20services \
-            | python3 -c 'import json,sys; assert json.load(sys.stdin)["sentiment"] == "positive"'
+
+          trap 'docker logs sentiment-test || true' EXIT
+
+          echo "Waiting for Flask and NLTK..."
+
+          READY=0
+
+          for i in $(seq 1 40); do
+            if [ "$(docker inspect -f '{{.State.Running}}' sentiment-test)" != "true" ]; then
+              echo "ERROR: Container stopped unexpectedly"
+              exit 1
+            fi
+
+            if curl -fsS --max-time 3 \
+              http://127.0.0.1:5000/ \
+              -o /dev/null 2>/dev/null; then
+              READY=1
+              break
+            fi
+
+            echo "Waiting for API: attempt $i/40"
+            sleep 3
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "ERROR: Flask API did not become ready"
+            exit 1
+          fi
+
+          echo "===== SENTIMENT API TEST ====="
+
+          curl -fsS --max-time 15 \
+            --retry 5 --retry-all-errors --retry-delay 2 \
+            "http://127.0.0.1:5000/analyze/Fantastic%20services" \
+            -o /tmp/sentiment.json
+
+          cat /tmp/sentiment.json
+
+          python3 -c 'import json; assert json.load(open("/tmp/sentiment.json"))["sentiment"] == "positive"'
+
+          echo "SENTIMENT TEST PASSED"
 
       - name: Publish sentiment image
         run: |
